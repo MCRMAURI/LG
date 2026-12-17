@@ -213,15 +213,18 @@ pub enum AppDrawerStyle {
     #[serde(rename = "tvos")]
     Tvos,
     Minimal,
+    #[serde(rename = "solo_dock")]
+    SoloDock,
 }
 
 impl AppDrawerStyle {
-    pub const ALL: [Self; 2] = [Self::Tvos, Self::Minimal];
+    pub const ALL: [Self; 3] = [Self::Tvos, Self::Minimal, Self::SoloDock];
 
     pub fn label_key(self) -> &'static str {
         match self {
             Self::Tvos => "appDrawerTvos",
             Self::Minimal => "appDrawerMinimal",
+            Self::SoloDock => "appDrawerSoloDock",
         }
     }
 }
@@ -232,15 +235,17 @@ pub enum AppSorting {
     #[default]
     Alphabetical,
     Usage,
+    Manual,
 }
 
 impl AppSorting {
-    pub const ALL: [Self; 2] = [Self::Alphabetical, Self::Usage];
+    pub const ALL: [Self; 3] = [Self::Alphabetical, Self::Usage, Self::Manual];
 
     pub fn label_key(self) -> &'static str {
         match self {
             Self::Alphabetical => "appSortingAlphabetical",
             Self::Usage => "appSortingUsage",
+            Self::Manual => "appSortingManual",
         }
     }
 }
@@ -496,9 +501,12 @@ pub struct Preferences {
     pub weather_show_location: bool,
     pub weather_show_icon: bool,
     pub weather_icons: WeatherIconStyle,
+    #[serde(default)]
     pub recent_apps_behavior: RecentAppsBehavior,
     pub weather_style: WeatherStyle,
     pub app_sorting: AppSorting,
+    #[serde(default)]
+    pub app_manual_order: Vec<String>,
     pub app_drawer_style: AppDrawerStyle,
     pub show_drawer_app_names: bool,
     /// The drawer grid turns opaque at 70% of its motion, which keeps the animation at 60 fps
@@ -583,6 +591,7 @@ impl Default for Preferences {
             weather_icons: WeatherIconStyle::default(),
             recent_apps_behavior: RecentAppsBehavior::default(),
             app_sorting: AppSorting::default(),
+            app_manual_order: Vec::new(),
             app_drawer_style: AppDrawerStyle::default(),
             show_drawer_app_names: false,
             smooth_drawer_fade: true,
@@ -806,10 +815,15 @@ impl Preferences {
         let count = match self.app_sorting {
             AppSorting::Alphabetical => 0,
             AppSorting::Usage => self.app_launch_counts.get(&app.id).copied().unwrap_or(0),
+            AppSorting::Manual => self
+                .app_manual_order
+                .iter()
+                .position(|id| id == &app.id)
+                .map(|pos| u64::MAX - pos as u64)
+                .unwrap_or(0),
         };
         (std::cmp::Reverse(count), app.title.to_lowercase(), &app.id)
     }
-
     pub fn weather_visible(&self) -> bool {
         self.show_weather
     }
